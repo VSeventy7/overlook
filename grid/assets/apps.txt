@@ -1,0 +1,10 @@
+com.google.android.youtube.tv
+com.crunchyroll.crunchyroid
+com.apple.atve.androidtv.appletv
+in.startv.hotstar
+com.sonyliv
+com.netflix.ninja
+com.amazon.amazonvideo.livingroom
+org.jellyfin.androidtv
+com.tailscale.ipn
+io.github.wingedpanther.openshelf

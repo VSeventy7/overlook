@@ -11,7 +11,11 @@ import android.graphics.drawable.Drawable;
 // Tiny white outline icons on a 24x24 grid, so the app needs no image resources.
 // Each icon is a list of ops: 0=moveTo x y, 1=lineTo x y, 2=close, 3=circle cx cy r,
 // 4=arc cx cy r startDegrees sweepDegrees (0 degrees is 3 o'clock, going clockwise).
-final class LineIcon extends Drawable {
+public final class LineIcon extends Drawable {
+    public static Drawable wifi() { return new LineIcon(WIFI); }
+    public static Drawable settings() { return new LineIcon(SETTINGS); }
+    public static Drawable versions() { return new LineIcon(MORE); }
+    public static Drawable add() { return new LineIcon(PLUS); }
     static final int[] PLAY = {0, 60, 45, 1, 60, 195, 1, 190, 120, 2};
     static final int[] HDMI = {0, 30, 90, 1, 210, 90, 1, 210, 130, 1, 185, 160, 1, 55, 160, 1, 30, 130, 2,
             0, 80, 120, 1, 160, 120};
