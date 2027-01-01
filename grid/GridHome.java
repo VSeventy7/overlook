@@ -254,25 +254,73 @@ public final class GridHome extends Activity {
     }
 
     private void showSettings() {
-        int rows = getPreferences(0).getInt(ROWS, DEFAULT_ROWS);
-        int columns = getPreferences(0).getInt(COLUMNS, DEFAULT_COLUMNS);
-        String[] options = {"Visible rows · " + rows, "Apps per row · " + columns, "TV settings"};
-        new AlertDialog.Builder(this).setTitle("Settings").setItems(options, (dialog, index) -> {
-            if (index == 0) chooseGridSize("Visible rows", ROWS, rows, 1, 4);
-            else if (index == 1) chooseGridSize("Apps per row", COLUMNS, columns, 4, 8);
-            else open(new Intent(Settings.ACTION_SETTINGS));
-        }).show();
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout panel = modalPanel("Grid settings");
+        TextView hint = modalText("Choose a number with the remote. Changes save immediately.", 14, 0xffbac5d8);
+        panel.addView(hint);
+        View first = gridOptions(panel, "Visible rows", ROWS, DEFAULT_ROWS, 1, 4);
+        gridOptions(panel, "Apps per row", COLUMNS, DEFAULT_COLUMNS, 4, 8);
+
+        LinearLayout footer = new LinearLayout(this);
+        footer.setGravity(Gravity.END);
+        TextView tvSettings = settingsButton("TV settings");
+        tvSettings.setOnClickListener(v -> {
+            dialog.dismiss();
+            open(new Intent(Settings.ACTION_SETTINGS));
+        });
+        footer.addView(tvSettings, dp(120), dp(42));
+        TextView done = settingsButton("Done");
+        done.setOnClickListener(v -> dialog.dismiss());
+        LinearLayout.LayoutParams doneSize = new LinearLayout.LayoutParams(dp(88), dp(42));
+        doneSize.leftMargin = dp(8);
+        footer.addView(done, doneSize);
+        LinearLayout.LayoutParams footerSize = new LinearLayout.LayoutParams(-1, -2);
+        footerSize.topMargin = dp(20);
+        panel.addView(footer, footerSize);
+        showPanel(dialog, panel, modalWidth());
+        first.requestFocus();
     }
 
-    private void chooseGridSize(String title, String key, int current, int min, int max) {
-        String[] options = new String[max - min + 1];
-        for (int i = 0; i < options.length; i++) options[i] = String.valueOf(min + i);
-        new AlertDialog.Builder(this).setTitle(title)
-                .setSingleChoiceItems(options, current - min, (dialog, index) -> {
-                    getPreferences(0).edit().putInt(key, min + index).apply();
-                    dialog.dismiss();
-                    renderHome();
-                }).setNegativeButton("Cancel", null).show();
+    private View gridOptions(LinearLayout panel, String title, String key, int fallback, int min, int max) {
+        TextView label = modalText(title, 16, Color.WHITE);
+        label.setPadding(0, dp(16), 0, dp(6));
+        panel.addView(label);
+        LinearLayout choices = new LinearLayout(this);
+        panel.addView(choices, -1, -2);
+        int current = getPreferences(0).getInt(key, fallback);
+        for (int number = min; number <= max; number++) {
+            final int value = number;
+            TextView option = settingsButton(String.valueOf(value));
+            option.setOnClickListener(v -> {
+                getPreferences(0).edit().putInt(key, value).apply();
+                for (int i = 0; i < choices.getChildCount(); i++) {
+                    markChoice((TextView) choices.getChildAt(i), title, min + i, min + i == value);
+                }
+                renderHome();
+            });
+            markChoice(option, title, value, value == current);
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(0, dp(44), 1);
+            if (value > min) size.leftMargin = dp(8);
+            choices.addView(option, size);
+        }
+        return choices.getChildAt(current - min);
+    }
+
+    private TextView settingsButton(String label) {
+        TextView button = modalText(label, 16, Color.WHITE);
+        button.setGravity(Gravity.CENTER);
+        button.setFocusable(true);
+        button.setBackground(surface(false));
+        button.setOnFocusChangeListener((v, active) -> v.setBackground(active ? highlight() : surface(false)));
+        return button;
+    }
+
+    private void markChoice(TextView option, String label, int value, boolean selected) {
+        option.setSelected(selected);
+        option.setText(selected ? "✓  " + value : String.valueOf(value));
+        option.setTextColor(selected ? 0xff9ff9df : Color.WHITE);
+        option.setContentDescription(label + ": " + value + (selected ? ", selected" : ""));
     }
 
     private void patchWallSettings() {
@@ -315,23 +363,8 @@ public final class GridHome extends Activity {
         }
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
-        LinearLayout panel = new LinearLayout(this);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(24), dp(20), dp(24), dp(18));
-        GradientDrawable background = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff334052, 0xff222838, 0xff181c28});
-        background.setCornerRadius(dp(22));
-        background.setStroke(dp(1), 0x55c1cde2);
-        panel.setBackground(background);
-
-        TextView title = new TextView(this);
-        title.setText("Add to grid");
-        title.setTextSize(24);
-        title.setTypeface(font);
-        title.setTextColor(Color.WHITE);
-        panel.addView(title);
-
-        int width = Math.min(dp(560), getResources().getDisplayMetrics().widthPixels - dp(48));
+        LinearLayout panel = modalPanel("Add to grid");
+        int width = modalWidth();
         int cellWidth = (width - dp(48)) / 3;
         ScrollView scroll = new ScrollView(this);
         GridLayout cards = new GridLayout(this);
@@ -377,12 +410,42 @@ public final class GridHome extends Activity {
         hint.setTextColor(0xffbac5d8);
         hint.setPadding(0, dp(10), 0, 0);
         panel.addView(hint);
+        showPanel(dialog, panel, width);
+        cards.getChildAt(0).requestFocus();
+    }
+
+    private int modalWidth() {
+        return Math.min(dp(560), getResources().getDisplayMetrics().widthPixels - dp(48));
+    }
+
+    private TextView modalText(String text, int size, int color) {
+        TextView label = new TextView(this);
+        label.setText(text);
+        label.setTextSize(size);
+        label.setTypeface(font);
+        label.setTextColor(color);
+        return label;
+    }
+
+    private LinearLayout modalPanel(String heading) {
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(24), dp(20), dp(24), dp(18));
+        GradientDrawable background = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xff334052, 0xff222838, 0xff181c28});
+        background.setCornerRadius(dp(22));
+        background.setStroke(dp(1), 0x55c1cde2);
+        panel.setBackground(background);
+        panel.addView(modalText(heading, 24, Color.WHITE));
+        return panel;
+    }
+
+    private void showPanel(Dialog dialog, LinearLayout panel, int width) {
         dialog.setContentView(panel);
         dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         dialog.getWindow().setLayout(width, -2);
         dialog.getWindow().setDimAmount(0.72f);
         dialog.show();
-        cards.getChildAt(0).requestFocus();
     }
 
     private GradientDrawable glow(int color, float x, float y, float radius) {
