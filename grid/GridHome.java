@@ -13,6 +13,8 @@ import android.provider.Settings;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -50,8 +52,9 @@ public final class GridHome extends Activity {
         if (state != null) selected = state.getString("selected");
         scene = new LinearLayout(this);
         scene.setOrientation(LinearLayout.VERTICAL);
-        scene.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff344656, 0xff25283c, 0xff10131b}));
+        scene.setBackground(new LayerDrawable(new Drawable[]{
+                new ColorDrawable(0xff101724), glow(0xff393659, .08f, .90f, .55f),
+                glow(0xff234c50, .77f, .74f, .59f)}));
         font = Typeface.createFromAsset(getAssets(), "Inter-SemiBold.ttf");
         setContentView(scene);
     }
@@ -70,13 +73,16 @@ public final class GridHome extends Activity {
         String restore = selected;
         scene.removeAllViews();
         LinearLayout header = new LinearLayout(this);
-        header.setPadding(dp(42), dp(20), dp(42), 0);
+        int width = getResources().getDisplayMetrics().widthPixels;
+        int height = getResources().getDisplayMetrics().heightPixels;
+        header.setPadding(width / 20, Math.round(height * .07f), width / 20, 0);
         header.setGravity(Gravity.CENTER_VERTICAL);
         scene.addView(header, -1, -2);
         TextClock clock = new TextClock(this);
         clock.setTextColor(Color.WHITE);
-        clock.setTextSize(27);
-        clock.setTypeface(font);
+        clock.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, width * .068f);
+        clock.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
+        clock.setIncludeFontPadding(false);
         header.addView(clock, new LinearLayout.LayoutParams(0, -2, 1));
         control(header, "Wi-Fi", LineIcon.wifi(), () -> open(new Intent(Settings.ACTION_WIFI_SETTINGS)));
         control(header, "Settings", LineIcon.settings(), () -> open(new Intent(Settings.ACTION_SETTINGS)));
@@ -86,10 +92,11 @@ public final class GridHome extends Activity {
         ScrollView screen = new ScrollView(this);
         screen.setFillViewport(true);
         screen.setVerticalScrollBarEnabled(false);
-        screen.setPadding(dp(36), dp(20), dp(36), dp(20));
+        int side = Math.round(width * .066f);
+        screen.setPadding(side, dp(12), side, Math.round(height * .145f));
         LinearLayout center = new LinearLayout(this);
         center.setOrientation(LinearLayout.VERTICAL);
-        center.setGravity(Gravity.CENTER);
+        center.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         screen.addView(center);
         GridLayout grid = new GridLayout(this);
         grid.setColumnCount(5);
@@ -105,7 +112,7 @@ public final class GridHome extends Activity {
                     LinearLayout tile = new LinearLayout(this);
                     tile.setOrientation(LinearLayout.VERTICAL);
                     tile.setPadding(dp(3), dp(3), dp(3), dp(3));
-                    tile.setBackground(surface(false));
+                    tile.setBackgroundColor(Color.TRANSPARENT);
                     CharSequence name = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0));
                     tile.setContentDescription(name);
                     ImageView face = new ImageView(this);
@@ -122,8 +129,8 @@ public final class GridHome extends Activity {
                     tile.addView(face, new LinearLayout.LayoutParams(-1, 0, 1));
                     tile.setFocusable(true);
                     tile.setOnFocusChangeListener((view, active) -> {
-                        view.setBackground(surface(active));
-                        view.animate().scaleX(active ? 1.05f : 1f).scaleY(active ? 1.05f : 1f)
+                        view.setBackground(active ? highlight() : null);
+                        view.animate().scaleX(active ? 1.025f : 1f).scaleY(active ? 1.025f : 1f)
                                 .setDuration(150).start();
                         view.setElevation(dp(active ? 9 : 3));
                         if (active) selected = pkg;
@@ -136,7 +143,7 @@ public final class GridHome extends Activity {
                         }
                     });
                     GridLayout.LayoutParams params = new GridLayout.LayoutParams();
-                    params.width = (getResources().getDisplayMetrics().widthPixels - 2 * dp(36)) / 5 - 2 * dp(7);
+                    params.width = (width - 2 * side) / 5 - 2 * dp(7);
                     params.height = (params.width - dp(6)) * 9 / 16 + dp(6);
                     params.setMargins(dp(7), dp(9), dp(7), dp(9));
                     grid.addView(tile, params);
@@ -299,6 +306,23 @@ public final class GridHome extends Activity {
         dialog.getWindow().setDimAmount(0.72f);
         dialog.show();
         cards.getChildAt(0).requestFocus();
+    }
+
+    private GradientDrawable glow(int color, float x, float y, float radius) {
+        GradientDrawable glow = new GradientDrawable();
+        glow.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        glow.setColors(new int[]{color, color & 0x00ffffff});
+        glow.setGradientCenter(x, y);
+        glow.setGradientRadius(getResources().getDisplayMetrics().widthPixels * radius);
+        return glow;
+    }
+
+    private GradientDrawable highlight() {
+        GradientDrawable ring = new GradientDrawable();
+        ring.setColor(Color.TRANSPARENT);
+        ring.setCornerRadius(dp(13));
+        ring.setStroke(dp(3), 0xff9ff9df);
+        return ring;
     }
 
     private GradientDrawable surface(boolean focused) {
