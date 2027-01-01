@@ -39,7 +39,7 @@ import java.util.List;
 
 public final class GridHome extends Activity {
     private static final String PATCHWALL = "com.mitv.tvhome.atv";
-    private static final int COLUMNS = 8;
+    private static final int COLUMNS = 6;
     private static final int VISIBLE_ROWS = 2;
     private String selected;
     private Typeface font;
