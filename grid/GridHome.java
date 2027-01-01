@@ -40,7 +40,7 @@ import java.util.List;
 public final class GridHome extends Activity {
     private static final String PATCHWALL = "com.mitv.tvhome.atv";
     private static final int COLUMNS = 5;
-    private static final int MAX_VISIBLE_ROWS = 3;
+    private static final int VISIBLE_ROWS = 2;
     private String selected;
     private Typeface font;
     private LinearLayout scene;
@@ -184,11 +184,10 @@ public final class GridHome extends Activity {
             grid.addView(empty);
         }
         scene.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
-        int rows = Math.min(MAX_VISIBLE_ROWS, Math.max(2, (appCount + COLUMNS - 1) / COLUMNS));
-        LinearLayout.LayoutParams viewport = new LinearLayout.LayoutParams(-1, rows * rowHeight);
-        viewport.bottomMargin = Math.round(height * (rows == 3 ? .09f : .161f)) - ringSpace - margin;
+        LinearLayout.LayoutParams viewport = new LinearLayout.LayoutParams(-1, VISIBLE_ROWS * rowHeight);
+        viewport.bottomMargin = Math.round(height * .161f) - ringSpace - margin;
         scene.addView(screen, viewport);
-        screen.setVerticalScrollBarEnabled(appCount > rows * COLUMNS);
+        screen.setVerticalScrollBarEnabled(appCount > VISIBLE_ROWS * COLUMNS);
         View headerFocus = restore == null ? null : header.findViewWithTag(restore);
         if (headerFocus != null) headerFocus.requestFocus();
         else if (focus != null) focus.requestFocus();
