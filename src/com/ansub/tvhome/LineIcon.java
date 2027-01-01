@@ -16,6 +16,7 @@ public final class LineIcon extends Drawable {
     public static Drawable settings() { return new LineIcon(SETTINGS); }
     public static Drawable versions() { return new LineIcon(MORE); }
     public static Drawable add() { return new LineIcon(PLUS); }
+    public static Drawable block() { return new LineIcon(new int[]{3,120,120,91,0,56,56,1,184,184}); }
     static final int[] PLAY = {0, 60, 45, 1, 60, 195, 1, 190, 120, 2};
     static final int[] HDMI = {0, 30, 90, 1, 210, 90, 1, 210, 130, 1, 185, 160, 1, 55, 160, 1, 30, 130, 2,
             0, 80, 120, 1, 160, 120};

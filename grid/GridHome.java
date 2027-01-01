@@ -6,6 +6,7 @@ import android.app.Dialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.graphics.Color;
 import android.content.pm.ResolveInfo;
 import android.provider.Settings;
@@ -35,6 +36,7 @@ import java.util.Collections;
 import java.util.List;
 
 public final class GridHome extends Activity {
+    private static final String PATCHWALL = "com.mitv.tvhome.atv";
     private String selected;
     private Typeface font;
     private LinearLayout scene;
@@ -78,6 +80,7 @@ public final class GridHome extends Activity {
         header.addView(clock, new LinearLayout.LayoutParams(0, -2, 1));
         control(header, "Wi-Fi", LineIcon.wifi(), () -> open(new Intent(Settings.ACTION_WIFI_SETTINGS)));
         control(header, "Settings", LineIcon.settings(), () -> open(new Intent(Settings.ACTION_SETTINGS)));
+        control(header, "Disable PatchWall", LineIcon.block(), this::patchWallSettings);
         control(header, "Version", LineIcon.versions(), this::versions);
         control(header, "Add apps", LineIcon.add(), this::addApps);
         ScrollView screen = new ScrollView(this);
@@ -185,6 +188,20 @@ public final class GridHome extends Activity {
         try { startActivity(intent); }
         catch (ActivityNotFoundException | SecurityException e) {
             Toast.makeText(this, "Unavailable on this TV", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void patchWallSettings() {
+        try {
+            if (getPackageManager().getApplicationInfo(PATCHWALL, 0).enabled) {
+                open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", PATCHWALL, null)));
+                Toast.makeText(this, "Select Disable in PatchWall app info", Toast.LENGTH_LONG).show();
+                return;
+            }
+            Toast.makeText(this, "PatchWall is already disabled", Toast.LENGTH_LONG).show();
+        } catch (PackageManager.NameNotFoundException absent) {
+            Toast.makeText(this, "PatchWall is not installed for this profile", Toast.LENGTH_LONG).show();
         }
     }
 
