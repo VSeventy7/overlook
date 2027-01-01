@@ -1,10 +1,12 @@
 package com.ansub.tvhome.grid;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.graphics.Color;
@@ -16,6 +18,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.os.Bundle;
+import android.os.Build;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -43,16 +46,27 @@ public final class GridHome extends Activity {
     private static final int DEFAULT_ROWS = 2;
     private static final String COLUMNS = "columns";
     private static final String ROWS = "rows";
-    private static final int PANEL = 0xff171d26;
-    private static final int CONTROL = 0xff252e39;
-    private static final int LINE = 0xff35414e;
-    private static final int INK = 0xfff1f4f7;
-    private static final int MUTED = 0xffadb8c6;
-    private static final int MINT = 0xff9ff9df;
-    private static final int SELECTED = 0xff294941;
+    private static final int PANEL = 0xff181e27;
+    private static final int CONTROL = 0xff232c38;
+    private static final int LINE = 0xff33404d;
+    private static final int INK = 0xfff2f5f7;
+    private static final int MUTED = 0xffaab7c5;
+    private static final int MINT = 0xffb1f4df;
+    private static final int SELECTED = 0xff294741;
     private String selected;
     private Typeface font;
     private LinearLayout scene;
+    private TextView toolbarLabel;
+    private boolean appsChanged = true;
+    private final BroadcastReceiver packageChanges = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            Uri data = intent.getData();
+            if (data != null && packages().contains(data.getSchemeSpecificPart())) {
+                appsChanged = true;
+                if (hasWindowFocus()) renderHome();
+            }
+        }
+    };
 
     private int dp(int value) {
         return Math.round(value * getResources().getDisplayMetrics().density);
@@ -64,10 +78,24 @@ public final class GridHome extends Activity {
         scene = new LinearLayout(this);
         scene.setOrientation(LinearLayout.VERTICAL);
         scene.setBackground(new LayerDrawable(new Drawable[]{
-                new ColorDrawable(0xff101724), glow(0xff393659, .08f, .90f, .55f),
-                glow(0xff234c50, .77f, .74f, .59f)}));
+                new ColorDrawable(0xff111721), glow(0xff282a3b, .08f, 1.1f, .55f),
+                glow(0xff243d43, .82f, .88f, .61f)}));
         font = Typeface.createFromAsset(getAssets(), "Inter-SemiBold.ttf");
-        setContentView(scene);
+        FrameLayout layers = new FrameLayout(this);
+        layers.addView(scene, -1, -1);
+        toolbarLabel = modalText("", 14, INK);
+        toolbarLabel.setPadding(dp(10), dp(5), dp(10), dp(5));
+        toolbarLabel.setBackground(shape(PANEL, 8, 1, LINE));
+        toolbarLabel.setVisibility(View.GONE);
+        layers.addView(toolbarLabel, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT));
+        setContentView(layers);
+        IntentFilter changes = new IntentFilter();
+        changes.addAction(Intent.ACTION_PACKAGE_ADDED);
+        changes.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        changes.addAction(Intent.ACTION_PACKAGE_CHANGED);
+        changes.addDataScheme("package");
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(packageChanges, changes, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(packageChanges, changes);
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
@@ -77,10 +105,21 @@ public final class GridHome extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        renderHome();
+        if (appsChanged) renderHome();
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (focused && appsChanged) renderHome();
+    }
+
+    @Override protected void onDestroy() {
+        unregisterReceiver(packageChanges);
+        super.onDestroy();
     }
 
     private void renderHome() {
+        appsChanged = false;
         String restore = selected;
         int columns = getPreferences(0).getInt(COLUMNS, DEFAULT_COLUMNS);
         int rows = getPreferences(0).getInt(ROWS, DEFAULT_ROWS);
@@ -88,12 +127,12 @@ public final class GridHome extends Activity {
         LinearLayout header = new LinearLayout(this);
         int width = getResources().getDisplayMetrics().widthPixels;
         int height = getResources().getDisplayMetrics().heightPixels;
-        header.setPadding(width / 20, Math.round(height * .07f), width / 20, 0);
+        header.setPadding(Math.round(width * .06f), Math.round(height * .09f), Math.round(width * .06f), 0);
         header.setGravity(Gravity.CENTER_VERTICAL);
         scene.addView(header, -1, -2);
         TextClock clock = new TextClock(this);
         clock.setTextColor(Color.WHITE);
-        clock.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, width * .068f);
+        clock.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, width * .056f);
         clock.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         clock.setIncludeFontPadding(false);
         clock.setFormat12Hour("h:mm");
@@ -110,7 +149,7 @@ public final class GridHome extends Activity {
         screen.setVerticalScrollBarEnabled(false);
         int ringSpace = Math.round(width * .006f);
         int gap = Math.round(width * .015f);
-        int side = Math.round(width * .073f) - ringSpace;
+        int side = Math.round(width * .06f) - ringSpace;
         int bannerWidth = (width - 2 * (side + ringSpace) - (columns - 1) * gap) / columns;
         int margin = Math.max(0, gap / 2 - ringSpace);
         int bottom = Math.round(height * .161f) - ringSpace - margin;
@@ -237,18 +276,27 @@ public final class GridHome extends Activity {
         int inset = Math.round(width * .009f);
         button.setPadding(inset, inset, inset, inset);
         button.setFocusable(true);
-        GradientDrawable resting = new GradientDrawable();
-        resting.setColor(0x10ffffff);
-        resting.setCornerRadius(width * .0115f);
-        button.setBackground(resting);
+        button.setBackgroundColor(Color.TRANSPARENT);
         button.setOnFocusChangeListener((v, active) -> {
-            v.setBackground(active ? highlight() : resting);
-            if (active) selected = title;
+            v.setBackground(active ? shape(CONTROL, 8, 2, MINT) : null);
+            toolbarLabel.setVisibility(View.GONE);
+            if (active) {
+                selected = title;
+                v.post(() -> {
+                    if (!v.hasFocus() || !hasWindowFocus()) return;
+                    FrameLayout.LayoutParams position = (FrameLayout.LayoutParams) toolbarLabel.getLayoutParams();
+                    position.topMargin = row.getBottom() + dp(6);
+                    position.rightMargin = width - v.getRight();
+                    toolbarLabel.setLayoutParams(position);
+                    toolbarLabel.setText(title);
+                    toolbarLabel.setVisibility(View.VISIBLE);
+                });
+            }
         });
         button.setOnClickListener(v -> action.run());
         int size = Math.round(width * .038f);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
-        params.leftMargin = Math.round(width * .008f);
+        params.leftMargin = Math.round(width * .0055f);
         row.addView(button, params);
         return button;
     }
@@ -273,6 +321,7 @@ public final class GridHome extends Activity {
         divider(panel);
         LinearLayout footer = new LinearLayout(this);
         footer.setGravity(Gravity.CENTER_VERTICAL);
+        panel.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
         TextView tvSettings = settingsButton("TV settings");
         tvSettings.setOnClickListener(v -> {
             dialog.dismiss();
@@ -295,15 +344,11 @@ public final class GridHome extends Activity {
 
     private View gridOptions(LinearLayout panel, String title, String key, int fallback, int min, int max) {
         divider(panel);
-        LinearLayout row = new LinearLayout(this);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams rowSize = new LinearLayout.LayoutParams(-1, -2);
-        rowSize.topMargin = dp(12);
-        panel.addView(row, rowSize);
         TextView label = modalText(title, 16, INK);
-        row.addView(label, dp(152), -2);
+        label.setPadding(0, dp(10), 0, dp(6));
+        panel.addView(label);
         LinearLayout choices = new LinearLayout(this);
-        row.addView(choices, new LinearLayout.LayoutParams(0, -2, 1));
+        panel.addView(choices, -1, -2);
         int current = getPreferences(0).getInt(key, fallback);
         for (int number = min; number <= max; number++) {
             final int value = number;
@@ -355,27 +400,52 @@ public final class GridHome extends Activity {
     }
 
     private void patchWallSettings() {
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout panel = modalPanel("PatchWall");
+        boolean enabled = false;
+        String status;
         try {
-            if (getPackageManager().getApplicationInfo(PATCHWALL, 0).enabled) {
+            enabled = getPackageManager().getApplicationInfo(PATCHWALL, 0).enabled;
+            status = enabled ? "Enabled" : "Disabled";
+        } catch (PackageManager.NameNotFoundException absent) {
+            status = "Not installed";
+        }
+        panel.addView(modalText(status, 16, MINT));
+        divider(panel);
+        TextView detail = modalText(enabled
+                ? "Open app info and select Disable if your TV offers it."
+                : "PatchWall can’t launch on this TV profile.", 16, MUTED);
+        detail.setPadding(0, dp(12), 0, 0);
+        panel.addView(detail);
+        View first = null;
+        if (enabled) {
+            first = addPanelAction(panel, "Open app info", null, "›", false, () -> {
+                dialog.dismiss();
                 open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.fromParts("package", PATCHWALL, null)));
-                Toast.makeText(this, "Select Disable in PatchWall app info", Toast.LENGTH_LONG).show();
-                return;
-            }
-            Toast.makeText(this, "PatchWall is already disabled", Toast.LENGTH_LONG).show();
-        } catch (PackageManager.NameNotFoundException absent) {
-            Toast.makeText(this, "PatchWall is not installed for this profile", Toast.LENGTH_LONG).show();
+            });
         }
+        finishPanel(dialog, panel, first);
     }
 
     private void versions() {
-        String[] names = {"Grid · current Home", "v3 · Couch TV", "v2 · Scenic dock", "v1 · Classic home"};
-        new AlertDialog.Builder(this).setTitle("Open layout · Home returns to Grid")
-                .setItems(names, (dialog, index) -> {
-                    if (index != 0) open(new Intent().setClassName("com.ansub.tvhome", "com.ansub.tvhome.MainActivity")
-                            .putExtra("options", "version=v" + (4 - index))
-                            .putExtra("overlook-rebuild", true));
-                }).show();
+        Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        LinearLayout panel = modalPanel("Versions");
+        panel.addView(modalText("Home always returns to Grid.", 14, MUTED));
+        View current = addPanelAction(panel, "Grid", null, "Current home", true, dialog::dismiss);
+        String[] names = {"Classic home", "Scenic dock", "Couch TV"};
+        for (int number = 3; number > 0; number--) {
+            String version = "v" + number;
+            addPanelAction(panel, names[number - 1], null, version, false, () -> {
+                dialog.dismiss();
+                open(new Intent().setClassName("com.ansub.tvhome", "com.ansub.tvhome.MainActivity")
+                        .putExtra("options", "version=" + version)
+                        .putExtra("overlook-rebuild", true));
+            });
+        }
+        finishPanel(dialog, panel, current);
     }
 
     private void addApps() {
@@ -388,65 +458,88 @@ public final class GridHome extends Activity {
             }
         }
         Collections.sort(choices, new ResolveInfo.DisplayNameComparator(pm));
-        if (choices.isEmpty()) {
-            Toast.makeText(this, "All available apps are already in the grid", Toast.LENGTH_SHORT).show();
-            return;
-        }
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
-        LinearLayout panel = modalPanel("Add to grid");
-        int width = modalWidth();
-        int cellWidth = (width - dp(48)) / 3;
+        LinearLayout panel = modalPanel("Add apps");
+        if (choices.isEmpty()) {
+            panel.addView(modalText("All available apps are already on Home.", 16, MUTED));
+            finishPanel(dialog, panel, null);
+            return;
+        }
+        panel.addView(modalText("Installed apps you can add to Home.", 14, MUTED));
         ScrollView scroll = new ScrollView(this);
-        GridLayout cards = new GridLayout(this);
-        cards.setColumnCount(3);
-        scroll.addView(cards);
-        int rows = (choices.size() + 2) / 3;
-        int viewport = Math.min(rows * dp(94), getResources().getDisplayMetrics().heightPixels / 2);
-        LinearLayout.LayoutParams listParams = new LinearLayout.LayoutParams(-1, viewport);
-        listParams.topMargin = dp(12);
-        panel.addView(scroll, listParams);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setPadding(dp(2), 0, dp(4), dp(4));
+        scroll.addView(list);
+        panel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         for (ResolveInfo app : choices) {
-            TextView card = new TextView(this);
-            card.setText(app.loadLabel(pm));
-            card.setTextColor(Color.WHITE);
-            card.setTextSize(14);
-            card.setTypeface(font);
-            card.setSingleLine();
-            card.setEllipsize(TextUtils.TruncateAt.END);
-            card.setGravity(Gravity.CENTER);
-            card.setPadding(dp(8), dp(10), dp(8), dp(6));
-            Drawable icon = app.loadIcon(pm);
-            icon.setBounds(0, 0, dp(36), dp(36));
-            card.setCompoundDrawables(null, icon, null, null);
-            card.setBackground(surface(false));
-            card.setFocusable(true);
-            card.setOnFocusChangeListener((view, active) -> view.setBackground(surface(active)));
-            card.setOnClickListener(view -> {
+            String name = app.loadLabel(pm).toString();
+            View action = addPanelAction(list, name, app.loadIcon(pm), "+", false, () -> {
                 String pkg = app.activityInfo.packageName;
                 String added = getPreferences(0).getString("added", "");
                 getPreferences(0).edit().putString("added", added.isEmpty() ? pkg : added + "," + pkg).apply();
                 selected = pkg;
                 dialog.dismiss();
                 renderHome();
+                Toast.makeText(this, name + " added to Home", Toast.LENGTH_SHORT).show();
             });
-            GridLayout.LayoutParams cell = new GridLayout.LayoutParams();
-            cell.width = cellWidth - 2 * dp(5);
-            cell.height = dp(94) - 2 * dp(5);
-            cell.setMargins(dp(5), dp(5), dp(5), dp(5));
-            cards.addView(card, cell);
+            action.setContentDescription("Add " + name);
         }
-        TextView hint = new TextView(this);
-        hint.setText("OK to add   ·   Back to close");
-        hint.setTextColor(MUTED);
-        hint.setPadding(0, dp(10), 0, 0);
-        panel.addView(hint);
-        showPanel(dialog, panel, width);
-        cards.getChildAt(0).requestFocus();
+        addDoneButton(dialog, panel);
+        showPanel(dialog, panel, modalWidth());
+        list.getChildAt(0).requestFocus();
+    }
+
+    private View addPanelAction(LinearLayout list, String title, Drawable icon, String end,
+                                boolean current, Runnable action) {
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(dp(12), 0, dp(12), 0);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setFocusable(true);
+        row.setSelected(current);
+        TextView label = modalText(title, 16, INK);
+        label.setSingleLine();
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        if (icon != null) {
+            icon.setBounds(0, 0, dp(28), dp(28));
+            label.setCompoundDrawablesRelative(icon, null, null, null);
+            label.setCompoundDrawablePadding(dp(10));
+        }
+        row.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
+        row.addView(modalText(end, 14, current || icon != null ? MINT : MUTED));
+        row.setContentDescription(title + ", " + end);
+        int fill = current ? SELECTED : CONTROL;
+        row.setBackground(shape(fill, 8, 0, MINT));
+        row.setOnFocusChangeListener((view, active) -> view.setBackground(shape(fill, 8, active ? 2 : 0, MINT)));
+        row.setOnClickListener(view -> action.run());
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, dp(44));
+        size.topMargin = dp(8);
+        list.addView(row, size);
+        return row;
+    }
+
+    private void finishPanel(Dialog dialog, LinearLayout panel, View first) {
+        panel.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
+        View done = addDoneButton(dialog, panel);
+        showPanel(dialog, panel, modalWidth());
+        (first == null ? done : first).requestFocus();
+    }
+
+    private View addDoneButton(Dialog dialog, LinearLayout panel) {
+        TextView done = settingsButton("Done");
+        done.setActivated(true);
+        styleSettingsButton(done);
+        done.setOnClickListener(v -> dialog.dismiss());
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(dp(88), dp(44));
+        size.gravity = Gravity.END;
+        size.topMargin = dp(8);
+        panel.addView(done, size);
+        return done;
     }
 
     private int modalWidth() {
-        return Math.min(dp(560), getResources().getDisplayMetrics().widthPixels - dp(48));
+        return Math.round(getResources().getDisplayMetrics().widthPixels * .40f);
     }
 
     private TextView modalText(String text, int size, int color) {
@@ -463,16 +556,22 @@ public final class GridHome extends Activity {
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(24), dp(24), dp(24), dp(24));
         panel.setBackground(shape(PANEL, 16, 1, LINE));
-        panel.addView(modalText(heading, 24, INK));
+        panel.addView(modalText(heading, 26, INK));
         return panel;
     }
 
     private void showPanel(Dialog dialog, LinearLayout panel, int width) {
         dialog.setContentView(panel);
-        dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
-        dialog.getWindow().setLayout(width, -2);
-        dialog.getWindow().setDimAmount(0.72f);
+        android.view.Window window = dialog.getWindow();
+        window.setBackgroundDrawableResource(android.R.color.transparent);
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        window.setDimAmount(.58f);
+        android.view.WindowManager.LayoutParams position = window.getAttributes();
+        position.gravity = Gravity.RIGHT | Gravity.CENTER_VERTICAL;
+        position.x = Math.round(getResources().getDisplayMetrics().widthPixels * .05f);
+        window.setAttributes(position);
         dialog.show();
+        window.setLayout(width, Math.round(getResources().getDisplayMetrics().heightPixels * .84f));
     }
 
     private GradientDrawable glow(int color, float x, float y, float radius) {
@@ -486,10 +585,6 @@ public final class GridHome extends Activity {
 
     private GradientDrawable highlight() {
         return shape(Color.TRANSPARENT, 13, 3, MINT);
-    }
-
-    private GradientDrawable surface(boolean focused) {
-        return shape(CONTROL, 8, focused ? 2 : 0, MINT);
     }
 
     private GradientDrawable shape(int fill, int radius, int stroke, int outline) {
