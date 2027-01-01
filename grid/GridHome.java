@@ -43,6 +43,13 @@ public final class GridHome extends Activity {
     private static final int DEFAULT_ROWS = 2;
     private static final String COLUMNS = "columns";
     private static final String ROWS = "rows";
+    private static final int PANEL = 0xff171d26;
+    private static final int CONTROL = 0xff252e39;
+    private static final int LINE = 0xff35414e;
+    private static final int INK = 0xfff1f4f7;
+    private static final int MUTED = 0xffadb8c6;
+    private static final int MINT = 0xff9ff9df;
+    private static final int SELECTED = 0xff294941;
     private String selected;
     private Typeface font;
     private LinearLayout scene;
@@ -257,37 +264,46 @@ public final class GridHome extends Activity {
         Dialog dialog = new Dialog(this);
         dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
         LinearLayout panel = modalPanel("Grid settings");
-        TextView hint = modalText("Choose a number with the remote. Changes save immediately.", 14, 0xffbac5d8);
+        TextView hint = modalText("Changes save automatically", 14, MUTED);
+        hint.setTypeface(Typeface.DEFAULT);
         panel.addView(hint);
         View first = gridOptions(panel, "Visible rows", ROWS, DEFAULT_ROWS, 1, 4);
         gridOptions(panel, "Apps per row", COLUMNS, DEFAULT_COLUMNS, 4, 8);
 
+        divider(panel);
         LinearLayout footer = new LinearLayout(this);
-        footer.setGravity(Gravity.END);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
         TextView tvSettings = settingsButton("TV settings");
         tvSettings.setOnClickListener(v -> {
             dialog.dismiss();
             open(new Intent(Settings.ACTION_SETTINGS));
         });
-        footer.addView(tvSettings, dp(120), dp(42));
+        footer.addView(tvSettings, dp(112), dp(44));
+        footer.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         TextView done = settingsButton("Done");
+        done.setActivated(true);
+        styleSettingsButton(done);
         done.setOnClickListener(v -> dialog.dismiss());
-        LinearLayout.LayoutParams doneSize = new LinearLayout.LayoutParams(dp(88), dp(42));
-        doneSize.leftMargin = dp(8);
+        LinearLayout.LayoutParams doneSize = new LinearLayout.LayoutParams(dp(88), dp(44));
         footer.addView(done, doneSize);
         LinearLayout.LayoutParams footerSize = new LinearLayout.LayoutParams(-1, -2);
-        footerSize.topMargin = dp(20);
+        footerSize.topMargin = dp(16);
         panel.addView(footer, footerSize);
         showPanel(dialog, panel, modalWidth());
         first.requestFocus();
     }
 
     private View gridOptions(LinearLayout panel, String title, String key, int fallback, int min, int max) {
-        TextView label = modalText(title, 16, Color.WHITE);
-        label.setPadding(0, dp(16), 0, dp(6));
-        panel.addView(label);
+        divider(panel);
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams rowSize = new LinearLayout.LayoutParams(-1, -2);
+        rowSize.topMargin = dp(12);
+        panel.addView(row, rowSize);
+        TextView label = modalText(title, 16, INK);
+        row.addView(label, dp(152), -2);
         LinearLayout choices = new LinearLayout(this);
-        panel.addView(choices, -1, -2);
+        row.addView(choices, new LinearLayout.LayoutParams(0, -2, 1));
         int current = getPreferences(0).getInt(key, fallback);
         for (int number = min; number <= max; number++) {
             final int value = number;
@@ -308,19 +324,34 @@ public final class GridHome extends Activity {
     }
 
     private TextView settingsButton(String label) {
-        TextView button = modalText(label, 16, Color.WHITE);
+        TextView button = modalText(label, 15, INK);
         button.setGravity(Gravity.CENTER);
         button.setFocusable(true);
-        button.setBackground(surface(false));
-        button.setOnFocusChangeListener((v, active) -> v.setBackground(active ? highlight() : surface(false)));
+        styleSettingsButton(button);
+        button.setOnFocusChangeListener((v, active) -> styleSettingsButton((TextView) v));
         return button;
     }
 
     private void markChoice(TextView option, String label, int value, boolean selected) {
         option.setSelected(selected);
-        option.setText(selected ? "✓  " + value : String.valueOf(value));
-        option.setTextColor(selected ? 0xff9ff9df : Color.WHITE);
+        styleSettingsButton(option);
         option.setContentDescription(label + ": " + value + (selected ? ", selected" : ""));
+    }
+
+    private void styleSettingsButton(TextView button) {
+        int fill = button.isActivated() ? MINT : button.isSelected() ? SELECTED : CONTROL;
+        button.setTextColor(button.isActivated() ? PANEL : button.isSelected() ? MINT : INK);
+        boolean focused = button.hasFocus();
+        button.setBackground(shape(fill, 8, focused ? 2 : 0,
+                button.isActivated() ? INK : MINT));
+    }
+
+    private void divider(LinearLayout panel) {
+        View divider = new View(this);
+        divider.setBackgroundColor(LINE);
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, dp(1));
+        size.topMargin = dp(16);
+        panel.addView(divider, size);
     }
 
     private void patchWallSettings() {
@@ -407,7 +438,7 @@ public final class GridHome extends Activity {
         }
         TextView hint = new TextView(this);
         hint.setText("OK to add   ·   Back to close");
-        hint.setTextColor(0xffbac5d8);
+        hint.setTextColor(MUTED);
         hint.setPadding(0, dp(10), 0, 0);
         panel.addView(hint);
         showPanel(dialog, panel, width);
@@ -430,13 +461,9 @@ public final class GridHome extends Activity {
     private LinearLayout modalPanel(String heading) {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(24), dp(20), dp(24), dp(18));
-        GradientDrawable background = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff334052, 0xff222838, 0xff181c28});
-        background.setCornerRadius(dp(22));
-        background.setStroke(dp(1), 0x55c1cde2);
-        panel.setBackground(background);
-        panel.addView(modalText(heading, 24, Color.WHITE));
+        panel.setPadding(dp(24), dp(24), dp(24), dp(24));
+        panel.setBackground(shape(PANEL, 16, 1, LINE));
+        panel.addView(modalText(heading, 24, INK));
         return panel;
     }
 
@@ -458,19 +485,19 @@ public final class GridHome extends Activity {
     }
 
     private GradientDrawable highlight() {
-        GradientDrawable ring = new GradientDrawable();
-        ring.setColor(Color.TRANSPARENT);
-        ring.setCornerRadius(dp(13));
-        ring.setStroke(dp(3), 0xff9ff9df);
-        return ring;
+        return shape(Color.TRANSPARENT, 13, 3, MINT);
     }
 
     private GradientDrawable surface(boolean focused) {
-        GradientDrawable shape = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                focused ? new int[]{0xff485364, 0xff353e50} : new int[]{0xe637404d, 0xea1c202a});
-        shape.setCornerRadius(dp(13));
-        shape.setStroke(dp(focused ? 2 : 1), focused ? Color.WHITE : 0x40ffffff);
-        return shape;
+        return shape(CONTROL, 8, focused ? 2 : 0, MINT);
+    }
+
+    private GradientDrawable shape(int fill, int radius, int stroke, int outline) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(fill);
+        drawable.setCornerRadius(dp(radius));
+        drawable.setStroke(dp(stroke), outline);
+        return drawable;
     }
 
     @Override public void onBackPressed() { /* Stay on Home. */ }
