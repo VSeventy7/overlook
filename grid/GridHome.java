@@ -39,8 +39,10 @@ import java.util.List;
 
 public final class GridHome extends Activity {
     private static final String PATCHWALL = "com.mitv.tvhome.atv";
-    private static final int COLUMNS = 6;
-    private static final int VISIBLE_ROWS = 2;
+    private static final int DEFAULT_COLUMNS = 6;
+    private static final int DEFAULT_ROWS = 2;
+    private static final String COLUMNS = "columns";
+    private static final String ROWS = "rows";
     private String selected;
     private Typeface font;
     private LinearLayout scene;
@@ -73,6 +75,8 @@ public final class GridHome extends Activity {
 
     private void renderHome() {
         String restore = selected;
+        int columns = getPreferences(0).getInt(COLUMNS, DEFAULT_COLUMNS);
+        int rows = getPreferences(0).getInt(ROWS, DEFAULT_ROWS);
         scene.removeAllViews();
         LinearLayout header = new LinearLayout(this);
         int width = getResources().getDisplayMetrics().widthPixels;
@@ -90,7 +94,7 @@ public final class GridHome extends Activity {
         clock.setLetterSpacing(-.055f);
         header.addView(clock, new LinearLayout.LayoutParams(0, -2, 1));
         control(header, "Wi-Fi", LineIcon.wifi(), () -> open(new Intent(Settings.ACTION_WIFI_SETTINGS)));
-        control(header, "Settings", LineIcon.settings(), () -> open(new Intent(Settings.ACTION_SETTINGS)));
+        control(header, "Settings", LineIcon.settings(), this::showSettings);
         control(header, "Disable PatchWall", LineIcon.block(), this::patchWallSettings);
         control(header, "Version", LineIcon.versions(), this::versions);
         View add = control(header, "Add apps", LineIcon.add(), this::addApps);
@@ -100,9 +104,14 @@ public final class GridHome extends Activity {
         int ringSpace = Math.round(width * .006f);
         int gap = Math.round(width * .015f);
         int side = Math.round(width * .073f) - ringSpace;
-        int bannerWidth = (width - 2 * (side + ringSpace) - (COLUMNS - 1) * gap) / COLUMNS;
-        int bannerHeight = Math.round(bannerWidth / 1.79f);
+        int bannerWidth = (width - 2 * (side + ringSpace) - (columns - 1) * gap) / columns;
         int margin = Math.max(0, gap / 2 - ringSpace);
+        int bottom = Math.round(height * .161f) - ringSpace - margin;
+        header.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int maxBannerHeight = (height - header.getMeasuredHeight() - bottom - dp(12)) / rows
+                - 2 * (ringSpace + margin);
+        int bannerHeight = Math.max(1, Math.min(Math.round(bannerWidth / 1.79f), maxBannerHeight));
         int rowHeight = bannerHeight + 2 * (ringSpace + margin);
         screen.setPadding(side - margin, 0, side - margin, 0);
         screen.setVerticalFadingEdgeEnabled(false);
@@ -111,7 +120,7 @@ public final class GridHome extends Activity {
         center.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         screen.addView(center);
         GridLayout grid = new GridLayout(this);
-        grid.setColumnCount(COLUMNS);
+        grid.setColumnCount(columns);
         grid.setClipChildren(false);
         center.addView(grid);
         View focus = null;
@@ -165,22 +174,22 @@ public final class GridHome extends Activity {
         int shortcuts = header.getChildCount() - 1; // The clock is not a shortcut.
         for (int index = 0; index < appCount; index++) {
             View tile = grid.getChildAt(index);
-            if (index < COLUMNS) {
-                int shortcutIndex = index * (shortcuts - 1) / (COLUMNS - 1);
+            if (index < columns) {
+                int shortcutIndex = index * (shortcuts - 1) / (columns - 1);
                 View shortcut = header.getChildAt(shortcutIndex + 1);
                 tile.setNextFocusUpId(shortcut.getId());
             } else {
-                tile.setNextFocusUpId(grid.getChildAt(index - COLUMNS).getId());
+                tile.setNextFocusUpId(grid.getChildAt(index - columns).getId());
             }
-            int nextRow = (index / COLUMNS + 1) * COLUMNS;
+            int nextRow = (index / columns + 1) * columns;
             if (nextRow < appCount) {
                 // Down from any column can enter a partially filled last row.
-                int next = Math.min(index + COLUMNS, appCount - 1);
+                int next = Math.min(index + columns, appCount - 1);
                 tile.setNextFocusDownId(grid.getChildAt(next).getId());
             }
         }
         for (int index = 0; index < shortcuts && appCount > 0; index++) {
-            int column = Math.round(index * (COLUMNS - 1f) / (shortcuts - 1));
+            int column = Math.round(index * (columns - 1f) / (shortcuts - 1));
             header.getChildAt(index + 1).setNextFocusDownId(grid.getChildAt(Math.min(column, appCount - 1)).getId());
         }
         if (focus == null) {
@@ -189,10 +198,10 @@ public final class GridHome extends Activity {
             grid.addView(empty);
         }
         scene.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
-        LinearLayout.LayoutParams viewport = new LinearLayout.LayoutParams(-1, VISIBLE_ROWS * rowHeight);
-        viewport.bottomMargin = Math.round(height * .161f) - ringSpace - margin;
+        LinearLayout.LayoutParams viewport = new LinearLayout.LayoutParams(-1, rows * rowHeight);
+        viewport.bottomMargin = bottom;
         scene.addView(screen, viewport);
-        screen.setVerticalScrollBarEnabled(appCount > VISIBLE_ROWS * COLUMNS);
+        screen.setVerticalScrollBarEnabled(appCount > rows * columns);
         View headerFocus = restore == null ? null : header.findViewWithTag(restore);
         if (headerFocus != null) headerFocus.requestFocus();
         else if (focus != null) focus.requestFocus();
@@ -242,6 +251,28 @@ public final class GridHome extends Activity {
         catch (ActivityNotFoundException | SecurityException e) {
             Toast.makeText(this, "Unavailable on this TV", Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private void showSettings() {
+        int rows = getPreferences(0).getInt(ROWS, DEFAULT_ROWS);
+        int columns = getPreferences(0).getInt(COLUMNS, DEFAULT_COLUMNS);
+        String[] options = {"Visible rows · " + rows, "Apps per row · " + columns, "TV settings"};
+        new AlertDialog.Builder(this).setTitle("Settings").setItems(options, (dialog, index) -> {
+            if (index == 0) chooseGridSize("Visible rows", ROWS, rows, 1, 4);
+            else if (index == 1) chooseGridSize("Apps per row", COLUMNS, columns, 4, 8);
+            else open(new Intent(Settings.ACTION_SETTINGS));
+        }).show();
+    }
+
+    private void chooseGridSize(String title, String key, int current, int min, int max) {
+        String[] options = new String[max - min + 1];
+        for (int i = 0; i < options.length; i++) options[i] = String.valueOf(min + i);
+        new AlertDialog.Builder(this).setTitle(title)
+                .setSingleChoiceItems(options, current - min, (dialog, index) -> {
+                    getPreferences(0).edit().putInt(key, min + index).apply();
+                    dialog.dismiss();
+                    renderHome();
+                }).setNegativeButton("Cancel", null).show();
     }
 
     private void patchWallSettings() {
