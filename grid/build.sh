@@ -7,8 +7,11 @@ bt=$(ls -d "$sdk"/build-tools/* | sort -V | tail -1)
 jar=$sdk/platforms/android-34/android.jar
 out=../out/grid
 mkdir -p "$out/classes" "$out/dex" "$out/assets"
-rm -f "$out/assets/grose-valley.jpg" "$out/assets/CREDITS.md"
-cp ../assets/fonts/Inter-SemiBold.ttf ../assets/fonts/OFL.txt assets/apps.txt "$out/assets/"
+rm -rf "$out/assets"
+mkdir -p "$out/assets"
+cp ../assets/fonts/OpenMonoKinky-Regular.ttf ../assets/fonts/OpenMonoKinky-Italic.ttf \
+    ../assets/fonts/OpenMonoKinky-Bold.ttf ../assets/fonts/OpenMono-OFL.txt \
+    assets/apps.txt "$out/assets/"
 "$bt/aapt2" link -I "$jar" --manifest AndroidManifest.xml -A "$out/assets" -o "$out/base.apk"
 javac --release 8 -classpath "$jar" -d "$out/classes" GridHome.java ../src/com/ansub/tvhome/LineIcon.java
 "$bt/d8" --release --min-api 21 --lib "$jar" --output "$out/dex" "$out"/classes/com/ansub/tvhome/grid/*.class "$out/classes/com/ansub/tvhome/LineIcon.class"
