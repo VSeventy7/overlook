@@ -91,7 +91,7 @@ public final class GridHome extends Activity {
         control(header, "Settings", LineIcon.settings(), () -> open(new Intent(Settings.ACTION_SETTINGS)));
         control(header, "Disable PatchWall", LineIcon.block(), this::patchWallSettings);
         control(header, "Version", LineIcon.versions(), this::versions);
-        control(header, "Add apps", LineIcon.add(), this::addApps);
+        View add = control(header, "Add apps", LineIcon.add(), this::addApps);
         ScrollView screen = new ScrollView(this);
         screen.setFillViewport(true);
         screen.setVerticalScrollBarEnabled(false);
@@ -155,6 +155,12 @@ public final class GridHome extends Activity {
                     params.height = bannerHeight + 2 * ringSpace;
                     params.setMargins(margin, margin, margin, margin);
                     grid.addView(tile, params);
+                    if (grid.getChildCount() <= 5) {
+                        View shortcut = header.getChildAt(grid.getChildCount());
+                        tile.setId(View.generateViewId());
+                        tile.setNextFocusUpId(shortcut.getId());
+                        shortcut.setNextFocusDownId(tile.getId());
+                    }
                     if (focus == null || pkg.equals(restore)) focus = tile;
                 } catch (PackageManager.NameNotFoundException ignored) { /* Removed during refresh. */ }
             }
@@ -164,12 +170,14 @@ public final class GridHome extends Activity {
             grid.addView(empty);
         }
         scene.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
-        LinearLayout.LayoutParams viewport = new LinearLayout.LayoutParams(-1, 2 * rowHeight);
-        viewport.bottomMargin = Math.round(height * .161f) - ringSpace - margin;
+        int rows = Math.min(3, Math.max(2, (grid.getChildCount() + 4) / 5));
+        LinearLayout.LayoutParams viewport = new LinearLayout.LayoutParams(-1, rows * rowHeight);
+        viewport.bottomMargin = Math.round(height * (rows == 3 ? .09f : .161f)) - ringSpace - margin;
         scene.addView(screen, viewport);
         View headerFocus = restore == null ? null : header.findViewWithTag(restore);
         if (headerFocus != null) headerFocus.requestFocus();
         else if (focus != null) focus.requestFocus();
+        else add.requestFocus();
     }
 
     private LinkedHashSet<String> packages() {
@@ -183,8 +191,9 @@ public final class GridHome extends Activity {
         return packages;
     }
 
-    private void control(LinearLayout row, String title, Drawable icon, Runnable action) {
+    private View control(LinearLayout row, String title, Drawable icon, Runnable action) {
         ImageButton button = new ImageButton(this);
+        button.setId(View.generateViewId());
         button.setImageDrawable(icon);
         button.setContentDescription(title);
         button.setTag(title);
@@ -206,6 +215,7 @@ public final class GridHome extends Activity {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
         params.leftMargin = Math.round(width * .008f);
         row.addView(button, params);
+        return button;
     }
 
     private void open(Intent intent) {
