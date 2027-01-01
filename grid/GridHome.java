@@ -39,6 +39,8 @@ import java.util.List;
 
 public final class GridHome extends Activity {
     private static final String PATCHWALL = "com.mitv.tvhome.atv";
+    private static final int COLUMNS = 5;
+    private static final int MAX_VISIBLE_ROWS = 3;
     private String selected;
     private Typeface font;
     private LinearLayout scene;
@@ -98,7 +100,7 @@ public final class GridHome extends Activity {
         int ringSpace = Math.round(width * .006f);
         int gap = Math.round(width * .015f);
         int side = Math.round(width * .073f) - ringSpace;
-        int bannerWidth = (width - 2 * (side + ringSpace) - 4 * gap) / 5;
+        int bannerWidth = (width - 2 * (side + ringSpace) - (COLUMNS - 1) * gap) / COLUMNS;
         int bannerHeight = Math.round(bannerWidth / 1.79f);
         int margin = Math.max(0, gap / 2 - ringSpace);
         int rowHeight = bannerHeight + 2 * (ringSpace + margin);
@@ -109,7 +111,7 @@ public final class GridHome extends Activity {
         center.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         screen.addView(center);
         GridLayout grid = new GridLayout(this);
-        grid.setColumnCount(5);
+        grid.setColumnCount(COLUMNS);
         grid.setClipChildren(false);
         center.addView(grid);
         View focus = null;
@@ -155,25 +157,38 @@ public final class GridHome extends Activity {
                     params.height = bannerHeight + 2 * ringSpace;
                     params.setMargins(margin, margin, margin, margin);
                     grid.addView(tile, params);
-                    if (grid.getChildCount() <= 5) {
-                        View shortcut = header.getChildAt(grid.getChildCount());
-                        tile.setId(View.generateViewId());
-                        tile.setNextFocusUpId(shortcut.getId());
-                        shortcut.setNextFocusDownId(tile.getId());
-                    }
+                    tile.setId(View.generateViewId());
                     if (focus == null || pkg.equals(restore)) focus = tile;
                 } catch (PackageManager.NameNotFoundException ignored) { /* Removed during refresh. */ }
             }
+        int appCount = grid.getChildCount();
+        for (int index = 0; index < appCount; index++) {
+            View tile = grid.getChildAt(index);
+            if (index < COLUMNS) {
+                View shortcut = header.getChildAt(index + 1);
+                tile.setNextFocusUpId(shortcut.getId());
+                shortcut.setNextFocusDownId(tile.getId());
+            } else {
+                tile.setNextFocusUpId(grid.getChildAt(index - COLUMNS).getId());
+            }
+            int nextRow = (index / COLUMNS + 1) * COLUMNS;
+            if (nextRow < appCount) {
+                // Down from any column can enter a partially filled last row.
+                int next = Math.min(index + COLUMNS, appCount - 1);
+                tile.setNextFocusDownId(grid.getChildAt(next).getId());
+            }
+        }
         if (focus == null) {
             TextView empty = new TextView(this);
             empty.setText("No configured apps are installed.");
             grid.addView(empty);
         }
         scene.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
-        int rows = Math.min(3, Math.max(2, (grid.getChildCount() + 4) / 5));
+        int rows = Math.min(MAX_VISIBLE_ROWS, Math.max(2, (appCount + COLUMNS - 1) / COLUMNS));
         LinearLayout.LayoutParams viewport = new LinearLayout.LayoutParams(-1, rows * rowHeight);
         viewport.bottomMargin = Math.round(height * (rows == 3 ? .09f : .161f)) - ringSpace - margin;
         scene.addView(screen, viewport);
+        screen.setVerticalScrollBarEnabled(appCount > rows * COLUMNS);
         View headerFocus = restore == null ? null : header.findViewWithTag(restore);
         if (headerFocus != null) headerFocus.requestFocus();
         else if (focus != null) focus.requestFocus();
