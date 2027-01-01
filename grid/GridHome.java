@@ -39,7 +39,7 @@ import java.util.List;
 
 public final class GridHome extends Activity {
     private static final String PATCHWALL = "com.mitv.tvhome.atv";
-    private static final int COLUMNS = 5;
+    private static final int COLUMNS = 8;
     private static final int VISIBLE_ROWS = 2;
     private String selected;
     private Typeface font;
@@ -162,12 +162,13 @@ public final class GridHome extends Activity {
                 } catch (PackageManager.NameNotFoundException ignored) { /* Removed during refresh. */ }
             }
         int appCount = grid.getChildCount();
+        int shortcuts = header.getChildCount() - 1; // The clock is not a shortcut.
         for (int index = 0; index < appCount; index++) {
             View tile = grid.getChildAt(index);
             if (index < COLUMNS) {
-                View shortcut = header.getChildAt(index + 1);
+                int shortcutIndex = index * (shortcuts - 1) / (COLUMNS - 1);
+                View shortcut = header.getChildAt(shortcutIndex + 1);
                 tile.setNextFocusUpId(shortcut.getId());
-                shortcut.setNextFocusDownId(tile.getId());
             } else {
                 tile.setNextFocusUpId(grid.getChildAt(index - COLUMNS).getId());
             }
@@ -177,6 +178,10 @@ public final class GridHome extends Activity {
                 int next = Math.min(index + COLUMNS, appCount - 1);
                 tile.setNextFocusDownId(grid.getChildAt(next).getId());
             }
+        }
+        for (int index = 0; index < shortcuts && appCount > 0; index++) {
+            int column = Math.round(index * (COLUMNS - 1f) / (shortcuts - 1));
+            header.getChildAt(index + 1).setNextFocusDownId(grid.getChildAt(Math.min(column, appCount - 1)).getId());
         }
         if (focus == null) {
             TextView empty = new TextView(this);
