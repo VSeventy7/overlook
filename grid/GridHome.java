@@ -83,6 +83,9 @@ public final class GridHome extends Activity {
         clock.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, width * .068f);
         clock.setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL));
         clock.setIncludeFontPadding(false);
+        clock.setFormat12Hour("h:mm");
+        clock.setFormat24Hour("HH:mm");
+        clock.setLetterSpacing(-.055f);
         header.addView(clock, new LinearLayout.LayoutParams(0, -2, 1));
         control(header, "Wi-Fi", LineIcon.wifi(), () -> open(new Intent(Settings.ACTION_WIFI_SETTINGS)));
         control(header, "Settings", LineIcon.settings(), () -> open(new Intent(Settings.ACTION_SETTINGS)));
@@ -92,11 +95,18 @@ public final class GridHome extends Activity {
         ScrollView screen = new ScrollView(this);
         screen.setFillViewport(true);
         screen.setVerticalScrollBarEnabled(false);
-        int side = Math.round(width * .066f);
-        screen.setPadding(side, dp(12), side, Math.round(height * .145f));
+        int ringSpace = Math.round(width * .006f);
+        int gap = Math.round(width * .015f);
+        int side = Math.round(width * .073f) - ringSpace;
+        int bannerWidth = (width - 2 * (side + ringSpace) - 4 * gap) / 5;
+        int bannerHeight = Math.round(bannerWidth / 1.79f);
+        int margin = Math.max(0, gap / 2 - ringSpace);
+        int rowHeight = bannerHeight + 2 * (ringSpace + margin);
+        screen.setPadding(side - margin, 0, side - margin, 0);
+        screen.setVerticalFadingEdgeEnabled(false);
         LinearLayout center = new LinearLayout(this);
         center.setOrientation(LinearLayout.VERTICAL);
-        center.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        center.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         screen.addView(center);
         GridLayout grid = new GridLayout(this);
         grid.setColumnCount(5);
@@ -111,7 +121,7 @@ public final class GridHome extends Activity {
                 try {
                     LinearLayout tile = new LinearLayout(this);
                     tile.setOrientation(LinearLayout.VERTICAL);
-                    tile.setPadding(dp(3), dp(3), dp(3), dp(3));
+                    tile.setPadding(ringSpace, ringSpace, ringSpace, ringSpace);
                     tile.setBackgroundColor(Color.TRANSPARENT);
                     CharSequence name = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0));
                     tile.setContentDescription(name);
@@ -130,8 +140,6 @@ public final class GridHome extends Activity {
                     tile.setFocusable(true);
                     tile.setOnFocusChangeListener((view, active) -> {
                         view.setBackground(active ? highlight() : null);
-                        view.animate().scaleX(active ? 1.025f : 1f).scaleY(active ? 1.025f : 1f)
-                                .setDuration(150).start();
                         view.setElevation(dp(active ? 9 : 3));
                         if (active) selected = pkg;
                     });
@@ -143,9 +151,9 @@ public final class GridHome extends Activity {
                         }
                     });
                     GridLayout.LayoutParams params = new GridLayout.LayoutParams();
-                    params.width = (width - 2 * side) / 5 - 2 * dp(7);
-                    params.height = (params.width - dp(6)) * 9 / 16 + dp(6);
-                    params.setMargins(dp(7), dp(9), dp(7), dp(9));
+                    params.width = bannerWidth + 2 * ringSpace;
+                    params.height = bannerHeight + 2 * ringSpace;
+                    params.setMargins(margin, margin, margin, margin);
                     grid.addView(tile, params);
                     if (focus == null || pkg.equals(restore)) focus = tile;
                 } catch (PackageManager.NameNotFoundException ignored) { /* Removed during refresh. */ }
@@ -155,7 +163,10 @@ public final class GridHome extends Activity {
             empty.setText("No configured apps are installed.");
             grid.addView(empty);
         }
-        scene.addView(screen, new LinearLayout.LayoutParams(-1, 0, 1));
+        scene.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
+        LinearLayout.LayoutParams viewport = new LinearLayout.LayoutParams(-1, 2 * rowHeight);
+        viewport.bottomMargin = Math.round(height * .161f) - ringSpace - margin;
+        scene.addView(screen, viewport);
         View headerFocus = restore == null ? null : header.findViewWithTag(restore);
         if (headerFocus != null) headerFocus.requestFocus();
         else if (focus != null) focus.requestFocus();
@@ -178,16 +189,22 @@ public final class GridHome extends Activity {
         button.setContentDescription(title);
         button.setTag(title);
         button.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        button.setPadding(dp(11), dp(11), dp(11), dp(11));
+        int width = getResources().getDisplayMetrics().widthPixels;
+        int inset = Math.round(width * .009f);
+        button.setPadding(inset, inset, inset, inset);
         button.setFocusable(true);
-        button.setBackground(surface(false));
+        GradientDrawable resting = new GradientDrawable();
+        resting.setColor(0x10ffffff);
+        resting.setCornerRadius(width * .0115f);
+        button.setBackground(resting);
         button.setOnFocusChangeListener((v, active) -> {
-            v.setBackground(surface(active));
+            v.setBackground(active ? highlight() : resting);
             if (active) selected = title;
         });
         button.setOnClickListener(v -> action.run());
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(46), dp(46));
-        params.leftMargin = dp(8);
+        int size = Math.round(width * .038f);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
+        params.leftMargin = Math.round(width * .008f);
         row.addView(button, params);
     }
 
