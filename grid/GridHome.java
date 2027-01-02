@@ -9,19 +9,13 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
-import android.graphics.Bitmap;
-import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffXfermode;
-import android.graphics.RadialGradient;
 import android.graphics.Rect;
 import android.graphics.RectF;
-import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
@@ -61,10 +55,9 @@ import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Random;
 
 // Overlook Grid, dressed in the Blood editorial visual language:
-// warm ink-black ground, printed grain, monospaced lowercase type, one red ink,
+// solid black ground, monospaced lowercase type, one red ink,
 // hairline rules, red focus stamps and off-white focus outlines.
 public final class GridHome extends Activity {
     private static final String PATCHWALL = "com.mitv.tvhome.atv";
@@ -73,7 +66,7 @@ public final class GridHome extends Activity {
     private static final String COLUMNS = "columns";
     private static final String ROWS = "rows";
 
-    private static final int GROUND = 0xff090909;
+    private static final int GROUND = Color.BLACK;
     private static final int PANEL = 0xff0e0e0e;
     private static final int RAISED = 0xff151515;
     private static final int INK = 0xffecebe6;
@@ -168,7 +161,7 @@ public final class GridHome extends Activity {
         layers = new FrameLayout(this);
         scene = new LinearLayout(this);
         scene.setOrientation(LinearLayout.VERTICAL);
-        scene.setBackground(new Backdrop());
+        scene.setBackgroundColor(GROUND);
         scene.setClipChildren(true);
         scene.setClipToPadding(true);
         layers.addView(scene, new FrameLayout.LayoutParams(-1, -1));
@@ -283,6 +276,12 @@ public final class GridHome extends Activity {
         LinearLayout.LayoutParams dateLp = new LinearLayout.LayoutParams(-2, -2);
         dateLp.topMargin = wf(.0078f);
         clockBox.addView(dateView, dateLp);
+        View clockRule = new View(this);
+        clockRule.setBackgroundColor(RED);
+        LinearLayout.LayoutParams clockRuleLp =
+                new LinearLayout.LayoutParams(wf(.021f), Math.max(2, wf(.0016f)));
+        clockRuleLp.topMargin = wf(.0078f);
+        clockBox.addView(clockRule, clockRuleLp);
         applyDate();
         header.addView(clockBox, new LinearLayout.LayoutParams(0, -2, 1f));
 
@@ -1136,196 +1135,26 @@ public final class GridHome extends Activity {
 
     // ——— Drawables ———
 
-    private static Bitmap sInkTile;
-    private static Bitmap sPaperTile;
-
-    private static synchronized Bitmap inkTile() {
-        if (sInkTile == null) sInkTile = makeNoiseTile(256, 0x51ed270bL);
-        return sInkTile;
-    }
-
-    private static synchronized Bitmap paperTile() {
-        if (sPaperTile == null) sPaperTile = makeNoiseTile(256, 0x0b270e1dL);
-        return sPaperTile;
-    }
-
-    private static Bitmap makeNoiseTile(int size, long seed) {
-        Random random = new Random(seed);
-        float[] coarse = new float[64 * 64];
-        float[] fine = new float[256 * 256];
-        for (int i = 0; i < coarse.length; i++) coarse[i] = random.nextFloat();
-        for (int i = 0; i < fine.length; i++) fine[i] = random.nextFloat();
-        int[] pixels = new int[size * size];
-        for (int y = 0; y < size; y++) {
-            for (int x = 0; x < size; x++) {
-                float u = x / (float) size;
-                float v = y / (float) size;
-                float n = .62f * valueNoise(coarse, 64, u * 64f, v * 64f)
-                        + .38f * valueNoise(fine, 256, u * 256f, v * 256f);
-                float g = Math.max(0f, Math.min(1f, 4f * n - 1.1f));
-                int gray = 30 + Math.round(225f * g);
-                pixels[y * size + x] = 0xff000000 | (gray << 16) | (gray << 8) | gray;
-            }
-        }
-        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        bitmap.setPixels(pixels, 0, size, 0, 0, size, size);
-        return bitmap;
-    }
-
-    private static Bitmap sDarkTile;
-    private static Bitmap sFiberTile;
-
-    private static synchronized Bitmap darkTile() {
-        if (sDarkTile == null) sDarkTile = makeAlphaTile(256, 0x51ed270bL, false, 26);
-        return sDarkTile;
-    }
-
-    private static synchronized Bitmap fiberTile() {
-        if (sFiberTile == null) sFiberTile = makeAlphaTile(256, 0x0b270e1dL, true, 9);
-        return sFiberTile;
-    }
-
-    private static Bitmap makeAlphaTile(int size, long seed, boolean light, int maxAlpha) {
-        Random random = new Random(seed);
-        float[] coarse = new float[64 * 64];
-        float[] fine = new float[256 * 256];
-        for (int i = 0; i < coarse.length; i++) coarse[i] = random.nextFloat();
-        for (int i = 0; i < fine.length; i++) fine[i] = random.nextFloat();
-        int[] pixels = new int[size * size];
-        for (int y = 0; y < size; y++) {
-            for (int x = 0; x < size; x++) {
-                float u = x / (float) size;
-                float v = y / (float) size;
-                float n = .62f * valueNoise(coarse, 64, u * 64f, v * 64f)
-                        + .38f * valueNoise(fine, 256, u * 256f, v * 256f);
-                float g = Math.max(0f, Math.min(1f, 4f * n - 1.1f));
-                int alpha = Math.max(0, Math.min(255, Math.round(255f * g * maxAlpha / 255f)));
-                int rgb = light ? 0x00f2f0eb : 0x00000000;
-                pixels[y * size + x] = (alpha << 24) | rgb;
-            }
-        }
-        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-        bitmap.setPixels(pixels, 0, size, 0, 0, size, size);
-        return bitmap;
-    }
-
-    private static float valueNoise(float[] grid, int cells, float x, float y) {
-        int x0 = (int) Math.floor(x);
-        int y0 = (int) Math.floor(y);
-        float fx = x - x0;
-        float fy = y - y0;
-        fx = fx * fx * (3f - 2f * fx);
-        fy = fy * fy * (3f - 2f * fy);
-        int xa = ((x0 % cells) + cells) % cells;
-        int ya = ((y0 % cells) + cells) % cells;
-        int xb = (xa + 1) % cells;
-        int yb = (ya + 1) % cells;
-        float v00 = grid[ya * cells + xa];
-        float v10 = grid[ya * cells + xb];
-        float v01 = grid[yb * cells + xa];
-        float v11 = grid[yb * cells + xb];
-        float top = v00 + (v10 - v00) * fx;
-        float bottom = v01 + (v11 - v01) * fx;
-        return top + (bottom - top) * fy;
-    }
-
-    private static final class Backdrop extends Drawable {
-        private final Paint fill = new Paint();
-        private final Paint glow = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint grain = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint paper = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Rect rect = new Rect();
-        private int cachedW;
-        private int cachedH;
-        private Shader glowTop;
-        private Shader glowBottom;
-
-        Backdrop() {
-            fill.setColor(GROUND);
-            grain.setAlpha(56);
-            grain.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.MULTIPLY));
-            paper.setAlpha(9);
-            paper.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SCREEN));
-        }
-
-        private void ensure(int width, int height) {
-            if (width == cachedW && height == cachedH) return;
-            cachedW = width;
-            cachedH = height;
-            glowTop = new RadialGradient(0, 0, width * .52f,
-                    new int[]{0x2bdc1f3a, 0x0edc1f3a, 0x00dc1f3a},
-                    new float[]{0f, .54f, 1f}, Shader.TileMode.CLAMP);
-            glowBottom = new RadialGradient(0, 0, width * .38f,
-                    new int[]{0x12dc1f3a, 0x08dc1f3a, 0x00dc1f3a},
-                    new float[]{0f, .48f, 1f}, Shader.TileMode.CLAMP);
-            grain.setShader(new BitmapShader(inkTile(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
-            paper.setShader(new BitmapShader(paperTile(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
-        }
-
-        @Override public void draw(Canvas canvas) {
-            rect.set(getBounds());
-            if (rect.isEmpty()) return;
-            int width = rect.width();
-            int height = rect.height();
-            ensure(width, height);
-            canvas.save();
-            canvas.clipRect(rect);
-            canvas.drawRect(rect, fill);
-
-            canvas.save();
-            canvas.translate(rect.left + width * .84f, rect.top + height * .11f);
-            canvas.scale(1f, .72f);
-            glow.setShader(glowTop);
-            canvas.drawCircle(0, 0, width * .52f, glow);
-            canvas.restore();
-
-            canvas.save();
-            canvas.translate(rect.left + width * .04f, rect.top + height * 1.04f);
-            canvas.scale(1f, .60f);
-            glow.setShader(glowBottom);
-            canvas.drawCircle(0, 0, width * .38f, glow);
-            canvas.restore();
-
-            canvas.drawRect(rect, grain);
-            canvas.drawRect(rect, paper);
-            canvas.restore();
-        }
-
-        @Override public void setAlpha(int alpha) { }
-        @Override public void setColorFilter(ColorFilter cf) { }
-        @Override public int getOpacity() { return PixelFormat.OPAQUE; }
-    }
-
     private static final class PanelBackground extends Drawable {
         private final Paint fill = new Paint();
-        private final Paint grain = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint paper = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint line = new Paint();
         private final Paint red = new Paint();
-        private final Rect rect = new Rect();
 
         PanelBackground() {
             fill.setColor(PANEL);
-            grain.setShader(new BitmapShader(darkTile(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
-            paper.setShader(new BitmapShader(fiberTile(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
             line.setColor(0xff2d2d2d);
             red.setColor(RED);
         }
 
         @Override public void draw(Canvas canvas) {
-            rect.set(getBounds());
+            Rect rect = getBounds();
             if (rect.isEmpty()) return;
-            canvas.save();
-            canvas.clipRect(rect);
             canvas.drawRect(rect, fill);
-            canvas.drawRect(rect, grain);
-            canvas.drawRect(rect, paper);
             float lineW = Math.max(1f, rect.width() * .002f);
             canvas.drawRect(rect.left, rect.top, rect.left + lineW, rect.bottom, line);
             float barW = Math.max(2f, rect.width() * .07f);
             float barH = Math.max(2f, rect.width() * .0042f);
             canvas.drawRect(rect.left, rect.top, rect.left + barW, rect.top + barH, red);
-            canvas.restore();
         }
 
         @Override public void setAlpha(int alpha) { }

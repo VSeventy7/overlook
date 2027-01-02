@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.ansub.tvhome.grid" android:versionCode="18" android:versionName="1.17">
+    package="com.ansub.tvhome.grid" android:versionCode="19" android:versionName="1.18">
     <uses-sdk android:minSdkVersion="21" android:targetSdkVersion="34" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <queries>
