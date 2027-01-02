@@ -11,7 +11,17 @@ import android.graphics.drawable.Drawable;
 // Tiny white outline icons on a 24x24 grid, so the app needs no image resources.
 // Each icon is a list of ops: 0=moveTo x y, 1=lineTo x y, 2=close, 3=circle cx cy r,
 // 4=arc cx cy r startDegrees sweepDegrees (0 degrees is 3 o'clock, going clockwise).
-final class LineIcon extends Drawable {
+public final class LineIcon extends Drawable {
+    public static Drawable wifi() { return new LineIcon(WIFI); }
+    public static Drawable settings() { return new LineIcon(SETTINGS); }
+    public static Drawable versions() { return new LineIcon(MORE); }
+    public static Drawable add() { return new LineIcon(PLUS); }
+    public static Drawable block() { return new LineIcon(new int[]{3,120,120,91,0,56,56,1,184,184}); }
+    public static LineIcon wifi(int color) { return new LineIcon(WIFI, color); }
+    public static LineIcon settings(int color) { return new LineIcon(SETTINGS, color); }
+    public static LineIcon versions(int color) { return new LineIcon(MORE, color); }
+    public static LineIcon add(int color) { return new LineIcon(PLUS, color); }
+    public static LineIcon block(int color) { return new LineIcon(new int[]{3,120,120,91,0,56,56,1,184,184}, color); }
     static final int[] PLAY = {0, 60, 45, 1, 60, 195, 1, 190, 120, 2};
     static final int[] HDMI = {0, 30, 90, 1, 210, 90, 1, 210, 130, 1, 185, 160, 1, 55, 160, 1, 30, 130, 2,
             0, 80, 120, 1, 160, 120};
@@ -61,6 +71,16 @@ final class LineIcon extends Drawable {
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeJoin(Paint.Join.ROUND);
         paint.setColor(0xEBFFFFFF);
+    }
+
+    LineIcon(int[] ops, int color) {
+        this(ops);
+        paint.setColor(color);
+    }
+
+    public void tint(int color) {
+        paint.setColor(color);
+        invalidateSelf();
     }
 
     @Override

@@ -38,4 +38,6 @@ Pending interview. Preserve and reconcile existing project documentation.
 
 ## Timeline
 
+- 2027-01-02: User requested a moving red orb in the black Grid background. Keep the background texture-free; see `../grid/DESIGN.md`.
+- 2027-01-02: User approved a plain black Grid background with a red accent in place of the textured treatment. The implementation uses a short red rule beneath the date; see `../grid/DESIGN.md`.
 - 2026-11-01: Created interview scaffold; project decisions are not yet approved.
