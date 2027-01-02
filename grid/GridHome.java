@@ -1,5 +1,6 @@
 package com.ansub.tvhome.grid;
 
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.ActivityNotFoundException;
@@ -21,6 +22,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -36,6 +38,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.view.animation.LinearInterpolator;
 import android.widget.FrameLayout;
 import android.widget.GridLayout;
 import android.widget.ImageButton;
@@ -90,6 +93,7 @@ public final class GridHome extends Activity {
     private Typeface italic;
     private LinearLayout scene;
     private FrameLayout layers;
+    private ValueAnimator orbMotion;
     private LinearLayout toolbarBox;
     private View metaBar;
     private View toastBar;
@@ -159,9 +163,10 @@ public final class GridHome extends Activity {
         italic = Typeface.createFromAsset(getAssets(), "OpenMonoKinky-Italic.ttf");
         bold = Typeface.createFromAsset(getAssets(), "OpenMonoKinky-Bold.ttf");
         layers = new FrameLayout(this);
+        layers.setBackgroundColor(GROUND);
+        addAmbientOrb();
         scene = new LinearLayout(this);
         scene.setOrientation(LinearLayout.VERTICAL);
-        scene.setBackgroundColor(GROUND);
         scene.setClipChildren(true);
         scene.setClipToPadding(true);
         layers.addView(scene, new FrameLayout.LayoutParams(-1, -1));
@@ -185,6 +190,35 @@ public final class GridHome extends Activity {
         else registerReceiver(packageChanges, changes);
     }
 
+    private void addAmbientOrb() {
+        int diameter = wf(.44f);
+        GradientDrawable glow = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x90dc1f3a, 0x68dc1f3a, 0x35dc1f3a, 0x0edc1f3a, 0x00dc1f3a});
+        glow.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+        glow.setGradientRadius(diameter / 2f);
+
+        View orb = new View(this);
+        orb.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        orb.setBackground(glow);
+        layers.addView(orb, new FrameLayout.LayoutParams(diameter, diameter, Gravity.CENTER));
+
+        int horizontalTravel = wf(.25f);
+        int verticalTravel = wf(.072f);
+        int verticalOffset = -wf(.066f);
+        orb.setTranslationX(horizontalTravel);
+        orb.setTranslationY(verticalOffset);
+
+        orbMotion = ValueAnimator.ofFloat(0f, (float) (2 * Math.PI));
+        orbMotion.setDuration(48000L);
+        orbMotion.setInterpolator(new LinearInterpolator());
+        orbMotion.setRepeatCount(ValueAnimator.INFINITE);
+        orbMotion.addUpdateListener(animation -> {
+            float angle = (float) animation.getAnimatedValue();
+            orb.setTranslationX((float) Math.cos(angle) * horizontalTravel);
+            orb.setTranslationY(verticalOffset + (float) Math.sin(angle) * verticalTravel);
+        });
+    }
+
     @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putString("selected", selected);
@@ -199,11 +233,21 @@ public final class GridHome extends Activity {
 
     @Override protected void onPause() {
         ticker.removeCallbacks(dateTick);
+        orbMotion.pause();
         super.onPause();
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
+        if (!focused) {
+            orbMotion.pause();
+        } else if (Build.VERSION.SDK_INT >= 26 && !ValueAnimator.areAnimatorsEnabled()) {
+            orbMotion.cancel();
+        } else if (orbMotion.isPaused()) {
+            orbMotion.resume();
+        } else if (!orbMotion.isStarted()) {
+            orbMotion.start();
+        }
         if (focused) {
             if (appsChanged) renderHome();
             if (getCurrentFocus() == null) restoreFocus();
@@ -223,6 +267,7 @@ public final class GridHome extends Activity {
     }
 
     @Override protected void onDestroy() {
+        orbMotion.cancel();
         unregisterReceiver(packageChanges);
         ticker.removeCallbacks(dateTick);
         ticker.removeCallbacks(hideToast);

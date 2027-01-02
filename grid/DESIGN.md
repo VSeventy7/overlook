@@ -4,12 +4,12 @@ Overlook Grid borrows its visual language from [blood-lang.org](https://blood-la
 
 ### Foundations
 
-- **Canvas:** Solid black `#000000`. A short red rule sits directly below the date, aligned with the clock. No texture, gradient, enclosing box, caption, or backdrop photo around the grid.
+- **Canvas:** Black `#000000` with one soft red orb that fades into the surrounding black. A short red rule sits directly below the date, aligned with the clock. No texture, enclosing box, caption, or backdrop photo around the grid.
 - **Surfaces:** Solid `#0e0e0e` right-side panel with a 1px `#2d2d2d` left border and a short red bar at its top-left corner. Hairline rules `#242424` and `#1d1d1d`; red lead segment on panel section rules.
 - **Ink and colour:** Paper `#f2f0eb` for primary actions and focused outlines; main ink `#ecebe6`, copy `#dfddd7`, muted `#8d8a84`, dim `#625f5a`. Red `#dc1f3a` for stamps and accents; hot red `#ff4258` for arrows and live status. Use red sparingly: focus, saved selection, the current home, and small marks.
 - **Type:** [OpenMono](https://github.com/anomalyco/openmono) (Kinky Regular, Italic, Brand Bold; SIL OFL 1.1, bundled under `assets/fonts/` with `OpenMono-OFL.txt`). Headings and labels are lowercase. Clock at 6.0% of screen width with tight tracking; dates, metadata and eyebrows tracked wide; asides and current-state status in italic; names, numbers and actions in monospace. Tabular numerals throughout. No uppercase sentences except tracked micro-eyebrows.
 - **Geometry:** Sharp editorial corners, about 2px at TV scale. Home uses 6% side margins. Right panels are 40.5% of screen width, full height. Controls are sized from screen width so the layout scales from 720p to 1080p. Minimum remote targets stay comfortably above 44dp at TV density.
-- **Motion:** Immediate focus states and Android's standard dialog transition. No animated background. Toast enters and leaves by view swap only.
+- **Motion:** The orb drifts along a shallow loop behind Home, taking 48 seconds at the default Android animator scale. It holds still while a panel is open, when Home loses focus, or when Android animations are disabled. Focus states are immediate; panels use Android's standard dialog transition. Toast enters and leaves by view swap only.
 
 ### Surfaces and interaction
 
